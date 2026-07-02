@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Tra cứu Tổ dân phố – Phường Hà Huy Tập</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Serif:wght@600;700&display=swap" rel="stylesheet">
 <style>
   :root{
     --ink:#1c2b26;
@@ -23,7 +26,7 @@
   body{
     background:var(--paper);
     color:var(--ink);
-    font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-family:"Be Vietnam Pro",-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
     line-height:1.5;
   }
   a{color:inherit;}
@@ -53,7 +56,7 @@
     margin:0 0 10px;
   }
   h1.title{
-    font-family:Georgia,"Times New Roman",serif;
+    font-family:"Noto Serif",Georgia,"Times New Roman",serif;
     font-weight:700;
     font-size:clamp(28px,4.4vw,44px);
     margin:0 0 12px;
@@ -194,7 +197,7 @@
     font-size:15px;
     margin:0;
     color:var(--pine-deep);
-    font-family:Georgia,serif;
+    font-family:"Noto Serif",Georgia,serif;
   }
   .legend-note{font-size:12px;color:#7a8680;}
 
@@ -204,7 +207,7 @@
     border-bottom:1px solid var(--line);
   }
   .list-panel h2{
-    font-size:15px;margin:0 0 3px;color:var(--pine-deep);font-family:Georgia,serif;
+    font-size:15px;margin:0 0 3px;color:var(--pine-deep);font-family:"Noto Serif",Georgia,serif;
   }
   .list-panel .panel-head p{margin:0;font-size:12.5px;color:#7a8680;}
   .tdp-list{
@@ -375,12 +378,47 @@ let allBounds = null;
 const layerById = {};
 const cardById = {};
 
+// Base layers
+const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19,
+  attribution: 'Ảnh vệ tinh &copy; Esri, Maxar, Earthstar Geographics'
+});
+const streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap'
+});
+// Reference overlay: roads / place labels drawn over the satellite imagery
+const labelsOverlay = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+  maxZoom: 19,
+  attribution: ''
+});
+
+satellite.addTo(map);
+labelsOverlay.addTo(map);
+
+L.control.layers(
+  { 'Ảnh vệ tinh': satellite, 'Bản đồ đường phố': streets },
+  { 'Tên đường / địa danh': labelsOverlay },
+  { position: 'topright', collapsed: true }
+).addTo(map);
+
+// keep the labels overlay paired with satellite, hidden when streets basemap is active
+map.on('baselayerchange', e=>{
+  if(e.name === 'Ảnh vệ tinh'){
+    if(!map.hasLayer(labelsOverlay)) labelsOverlay.addTo(map);
+  } else {
+    if(map.hasLayer(labelsOverlay)) map.removeLayer(labelsOverlay);
+  }
+});
+
 const geoLayer = L.geoJSON(TDP_DATA, {
   style: f => ({
-    color: PALETTE[(f.properties.id-1) % PALETTE.length],
-    weight: 2,
+    color: '#ffffff',
+    weight: 1.5,
+    opacity: 0.9,
     fillColor: PALETTE[(f.properties.id-1) % PALETTE.length],
-    fillOpacity: 0.28
+    fillOpacity: 0.45,
+    dashArray: null
   }),
   onEachFeature: (feature, layer) => {
     const p = feature.properties;
@@ -392,9 +430,9 @@ const geoLayer = L.geoJSON(TDP_DATA, {
        <div style="font-size:12px;color:#5c6a64;margin-bottom:4px;">Hợp thành từ:</div>
        <ul class="popup-parts">${partsHtml}</ul>`
     );
-    layer.on('mouseover', ()=> layer.setStyle({weight:3, fillOpacity:0.42}));
+    layer.on('mouseover', ()=> layer.setStyle({weight:3, fillOpacity:0.6}));
     layer.on('mouseout', ()=> {
-      if(!layer._selected) layer.setStyle({weight:2, fillOpacity:0.28});
+      if(!layer._selected) layer.setStyle({weight:1.5, fillOpacity:0.45});
     });
     layer.on('click', ()=> selectTDP(p.id, {flyTo:false, openPopup:true}));
   }
@@ -433,7 +471,7 @@ TDP_DATA.features.slice().sort((a,b)=>a.properties.id-b.properties.id).forEach(f
 
 // ---------- Selection ----------
 function clearSelection(){
-  Object.values(layerById).forEach(l=>{ l._selected=false; l.setStyle({weight:2, fillOpacity:0.28}); });
+  Object.values(layerById).forEach(l=>{ l._selected=false; l.setStyle({weight:1.5, fillOpacity:0.45}); });
   Object.values(cardById).forEach(c=>c.classList.remove('active'));
 }
 
@@ -443,7 +481,7 @@ function selectTDP(id, opts={}){
   const card = cardById[id];
   if(layer){
     layer._selected = true;
-    layer.setStyle({weight:4, fillOpacity:0.45});
+    layer.setStyle({weight:4, fillOpacity:0.68});
     layer.bringToFront();
     if(opts.flyTo){
       map.flyToBounds(layer.getBounds(), {padding:[40,40], duration:0.6});
